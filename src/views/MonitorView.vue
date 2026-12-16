@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/select";
 import NetworkDialog from "@/components/NetworkDialog.vue";
 import BaseInfoDialog from "@/components/BaseInfoDialog.vue";
+import ServerBatchDialog from "@/components/ServerBatchDialog.vue";
 import FilePickerDialog from "@/components/FilePickerDialog.vue";
 import {
   Radar,
@@ -30,6 +31,7 @@ import {
   FileCog,
   Send,
   KeyRound,
+  ServerCog,
   ChevronDown,
   X,
   CheckCheck,
@@ -74,6 +76,7 @@ const selected = ref<Set<string>>(new Set());
 const drawerDevice = ref<RcuDevice | null>(null);
 const networkDialogOpen = ref(false);
 const networkDialogKind = ref<"ip" | "server">("ip");
+const serverBatchOpen = ref(false);
 const baseInfoDialogOpen = ref(false);
 const filePickerOpen = ref(false);
 const filePickerKind = ref<FileKind>("firmware");
@@ -402,6 +405,25 @@ async function batchAuth() {
   }
 }
 
+const selectedDevices = computed(() =>
+  deviceStore.deviceList.filter((d) => selected.value.has(d.equipId))
+);
+
+/** 批量操作按钮（窄屏按 primaryCount 折叠进「更多」） */
+const batchActions = [
+  { label: "批量升级", icon: Upload, run: () => batchUpgrade("firmware") },
+  { label: "批量配置", icon: FileCog, run: () => batchUpgrade("config") },
+  { label: "基础信息", icon: Send, run: batchBaseInfo },
+  { label: "批量授权", icon: KeyRound, run: batchAuth },
+  {
+    label: "批量修改服务器",
+    icon: ServerCog,
+    run: () => {
+      serverBatchOpen.value = true;
+    },
+  },
+];
+
 function openTelnet(devices: RcuDevice[]) {
   for (const d of devices) {
     telnetStore.open(d.equipId, d.ip).catch(() => {});
@@ -535,12 +557,7 @@ const primaryCount = computed(() =>
       >
         <Badge variant="secondary" class="mr-1">已选 {{ selected.size }} 台</Badge>
 
-        <template v-for="(btn, i) in [
-          { label: '批量升级', icon: Upload, run: () => batchUpgrade('firmware') },
-          { label: '批量配置', icon: FileCog, run: () => batchUpgrade('config') },
-          { label: '基础信息', icon: Send, run: batchBaseInfo },
-          { label: '批量授权', icon: KeyRound, run: batchAuth },
-        ]" :key="btn.label">
+        <template v-for="(btn, i) in batchActions" :key="btn.label">
           <Button
             v-if="i < primaryCount"
             variant="outline"
@@ -554,7 +571,7 @@ const primaryCount = computed(() =>
         </template>
 
         <!-- 压缩时的「更多」收纳 -->
-        <div v-if="primaryCount < 5" class="relative">
+        <div v-if="primaryCount < batchActions.length" class="relative">
           <Button variant="outline" size="sm" class="h-7 text-xs bg-background" @click="moreMenuOpen = !moreMenuOpen">
             更多
             <ChevronDown class="h-3 w-3" />
@@ -564,12 +581,7 @@ const primaryCount = computed(() =>
             class="absolute left-0 top-8 z-30 w-36 rounded-lg border bg-popover shadow-lg p-1.5"
           >
             <button
-              v-for="btn in [
-                { label: '批量升级', icon: Upload, run: () => batchUpgrade('firmware') },
-                { label: '批量配置', icon: FileCog, run: () => batchUpgrade('config') },
-                { label: '基础信息', icon: Send, run: batchBaseInfo },
-                { label: '批量授权', icon: KeyRound, run: batchAuth },
-              ].slice(primaryCount)"
+              v-for="btn in batchActions.slice(primaryCount)"
               :key="btn.label"
               class="w-full flex items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-accent"
               @click="btn.run(); moreMenuOpen = false"
@@ -842,6 +854,7 @@ const primaryCount = computed(() =>
     </Transition>
 
     <NetworkDialog v-model:open="networkDialogOpen" :kind="networkDialogKind" :device="drawerDevice" />
+    <ServerBatchDialog v-model:open="serverBatchOpen" :devices="selectedDevices" />
     <BaseInfoDialog v-model:open="baseInfoDialogOpen" :device="drawerDevice" />
     <FilePickerDialog
       v-model:open="filePickerOpen"
