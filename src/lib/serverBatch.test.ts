@@ -84,6 +84,14 @@ test("isValidIpv4 边界值", () => {
   assert.equal(isValidIpv4("abc"), false);
 });
 
+test("端口输入框为 type=number 时 v-model 会给出数字，校验与组装仍正常", () => {
+  const form = { ...DEFAULT_SERVER_FORM, serverPort: 8888 };
+  assert.equal(validateServerForm(form), null);
+
+  const [target] = buildBatchServerConfigs([device()], form);
+  assert.equal(target.config.serverPort, 8888);
+});
+
 test("端口校验范围 0-9999，空值按 0 处理", () => {
   for (const serverPort of ["0", "9527", "9999", ""]) {
     assert.equal(

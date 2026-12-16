@@ -41,13 +41,13 @@ const sending = ref(false);
 
 async function send() {
   if (!props.devices.length || sending.value) return;
-  const invalid = validateServerForm(form);
-  if (invalid) {
-    toast({ title: "参数有误", description: invalid, variant: "destructive" });
-    return;
-  }
   sending.value = true;
   try {
+    const invalid = validateServerForm(form);
+    if (invalid) {
+      toast({ title: "参数有误", description: invalid, variant: "destructive" });
+      return;
+    }
     const targets = buildBatchServerConfigs(props.devices, form);
     let ok = 0;
     let firstError = "";
@@ -81,6 +81,8 @@ async function send() {
         variant: "destructive",
       });
     }
+  } catch (e) {
+    toast({ title: "批量修改服务器失败", description: String(e), variant: "destructive" });
   } finally {
     sending.value = false;
   }

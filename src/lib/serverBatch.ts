@@ -6,7 +6,8 @@ export interface ServerForm {
   serverFlag: string;
   serverUrl: string;
   serverIp: string;
-  serverPort: string;
+  /** type=number 输入框经 v-model 后会变成 number，故同时接受 string | number */
+  serverPort: string | number;
 }
 
 export const DEFAULT_SERVER_FORM: ServerForm = {
@@ -27,19 +28,23 @@ export function isValidIpv4(value: string): boolean {
   });
 }
 
+function trimmed(value: string | number): string {
+  return String(value ?? "").trim();
+}
+
 export function validateServerForm(form: ServerForm): string | null {
-  const portRaw = form.serverPort.trim();
+  const portRaw = trimmed(form.serverPort);
   if (portRaw !== "") {
     const port = Number(portRaw);
     if (!Number.isInteger(port) || port < 0 || port > 9999) {
       return "端口必须为 0-9999 的整数";
     }
   }
-  if (form.serverFlag === "1") {
-    if (!isValidIpv4(form.serverIp)) return "服务器 IP 格式非法";
+  if (Number(form.serverFlag) === 1) {
+    if (!isValidIpv4(trimmed(form.serverIp))) return "服务器 IP 格式非法";
     return null;
   }
-  const url = form.serverUrl.trim();
+  const url = trimmed(form.serverUrl);
   if (!url) return "请填写服务器域名";
   if (new TextEncoder().encode(url).length > 31) {
     return "服务器域名不能超过 31 字节";
@@ -63,9 +68,10 @@ export function buildBatchServerConfigs(
   form: ServerForm
 ): BatchServerTarget[] {
   const serverFlag = Number(form.serverFlag);
-  const serverPort = form.serverPort.trim() === "" ? 0 : Number(form.serverPort);
-  const serverUrl = form.serverUrl.trim();
-  const serverIp = form.serverIp.trim();
+  const portRaw = trimmed(form.serverPort);
+  const serverPort = portRaw === "" ? 0 : Number(portRaw);
+  const serverUrl = trimmed(form.serverUrl);
+  const serverIp = trimmed(form.serverIp);
   return devices.map((d) => {
     const gateway = d.gateway && d.gateway !== "0.0.0.0" ? d.gateway : defaultGateway(d.ip);
     const mask = d.mask && d.mask !== "0.0.0.0" ? d.mask : "255.255.255.0";
