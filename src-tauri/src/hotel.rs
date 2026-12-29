@@ -451,7 +451,7 @@ async fn build_and_send(state: &AppState, equip_id: &str, payload: &str) -> Resu
 }
 
 /// Unix 秒 → 本地时间 (年,月,日,时,分,秒)，简化公历换算（东八区偏移）
-fn decompose(secs: u64) -> (u16, u8, u8, u8, u8, u8) {
+pub(crate) fn decompose(secs: u64) -> (u16, u8, u8, u8, u8, u8) {
     let secs = secs + 8 * 3600; // UTC+8
     let days = (secs / 86400) as i64;
     let rem = secs % 86400;

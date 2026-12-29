@@ -107,6 +107,9 @@ export const api = {
     }),
   sendRevertCmd: (equipId: string, cmd: number) =>
     invoke<void>("send_revert_cmd", { equipId, cmd }),
+  /** 修改设备 UID（写 RCU 序列号，寄存器 0xF10F） */
+  sendRcuUid: (equipId: string, serial: string) =>
+    invoke<void>("send_rcu_uid", { equipId, serial }),
 
   /** 门锁 */
   listLockPackets: () => invoke<LockPacket[]>("list_lock_packets"),

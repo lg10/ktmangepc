@@ -422,6 +422,12 @@ impl UdpService {
         self.send_to_device(equip_id, packet).await
     }
 
+    pub async fn send_rcu_uid(&self, equip_id: &str, serial: &str) -> Result<(), String> {
+        let now = crate::hotel::decompose(now_ms() / 1000);
+        let packet = protocol::build_uid_packet(serial, now)?;
+        self.send_to_device(equip_id, packet).await
+    }
+
     async fn emit_status(&self, app: &AppHandle) {
         let status = self.status().await;
         let _ = app.emit(events::SERVER_STATUS, status);
@@ -991,4 +997,13 @@ pub async fn send_revert_cmd(
     cmd: u8,
 ) -> Result<(), String> {
     state.udp.send_revert_cmd(&equip_id, cmd).await
+}
+
+#[tauri::command]
+pub async fn send_rcu_uid(
+    state: State<'_, crate::state::AppState>,
+    equip_id: String,
+    serial: String,
+) -> Result<(), String> {
+    state.udp.send_rcu_uid(&equip_id, &serial).await
 }

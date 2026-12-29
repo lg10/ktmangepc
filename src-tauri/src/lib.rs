@@ -105,6 +105,7 @@ pub fn run() {
             udp::send_network_config,
             udp::send_base_info,
             udp::send_revert_cmd,
+            udp::send_rcu_uid,
             // DHCP
             dhcp::start_dhcp,
             dhcp::stop_dhcp,

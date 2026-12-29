@@ -27,6 +27,8 @@ pub mod reg {
     pub const REQUEST_CONFIG_FILE: u16 = 0xFD02;
     pub const SEND_RCU_CONFIG_FILE: u16 = 0xFD03;
     pub const SEND_AUTH: u16 = 0xF102;
+    /// 写 RCU 序列号（Server to RCU）
+    pub const SEND_RCU_UID: u16 = 0xF10F;
 }
 
 pub const FUNC_READ_RESP: u8 = 0x03;
@@ -633,6 +635,34 @@ pub fn build_auth_packet(payload_hex: &str) -> Result<Vec<u8>, String> {
     build_packet_dyn(reg::SEND_AUTH, 40, payload_hex)
 }
 
+/// 写 RCU 序列号载荷（0xF10F，40 字节）：
+/// 设备型号 u16 固定 0x0001 + 设备序列号 8 字节（16 位 HEX 原样）+
+/// RCU 当前时间 7 字节（年 u16 + 月/日/时/分/秒各 u8）+ 空闲 23 字节补 00
+pub fn build_uid_payload(
+    serial_hex: &str,
+    now: (u16, u8, u8, u8, u8, u8),
+) -> Result<String, String> {
+    let serial = serial_hex.trim().to_ascii_uppercase();
+    if serial.len() != 16 || !serial.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err("设备序列号必须为 16 位 16 进制字符串".into());
+    }
+    let mut payload = format!(
+        "{:04X}{}{:04X}{:02X}{:02X}{:02X}{:02X}{:02X}",
+        1u16, serial, now.0, now.1, now.2, now.3, now.4, now.5
+    );
+    payload.push_str(&"00".repeat(23));
+    Ok(payload)
+}
+
+/// 写 RCU 序列号组包：寄存器 0xF10F、regNum=40
+pub fn build_uid_packet(
+    serial_hex: &str,
+    now: (u16, u8, u8, u8, u8, u8),
+) -> Result<Vec<u8>, String> {
+    let payload = build_uid_payload(serial_hex, now)?;
+    build_packet_dyn(reg::SEND_RCU_UID, 40, &payload)
+}
+
 /// 设备回复报文中取出载荷区（跳过 12 字节 Header，按 dataLen 截断，容忍 0D0A 尾）
 pub fn payload_of<'a>(buf: &'a [u8], header: &Header) -> &'a [u8] {
     let start = HEADER_LEN;
@@ -779,5 +809,35 @@ mod tests {
         // 其余补位字节不受影响
         assert_eq!(pkt[HEADER_LEN + 35], 0);
         assert_eq!(pkt[HEADER_LEN + 38], 0);
+    }
+
+    #[test]
+    fn uid_payload_layout() {
+        // 2B 设备型号(0001) + 8B 序列号 + 7B 时间(2026-12-29 08:09:10) + 23B 空闲
+        let p = build_uid_payload("000100f2b20c0102", (2026, 12, 29, 8, 9, 10)).unwrap();
+        assert_eq!(p.len(), 80);
+        assert_eq!(&p[..4], "0001");
+        assert_eq!(&p[4..20], "000100F2B20C0102");
+        assert_eq!(&p[20..34], "07EA0C1D08090A");
+        assert!(p[34..].chars().all(|c| c == '0'));
+    }
+
+    #[test]
+    fn uid_payload_rejects_invalid_serial() {
+        assert!(build_uid_payload("1234", (2026, 1, 1, 0, 0, 0)).is_err());
+        assert!(build_uid_payload("GGGGGGGGGGGGGGGG", (2026, 1, 1, 0, 0, 0)).is_err());
+        assert!(build_uid_payload("000100G2B20C0102", (2026, 1, 1, 0, 0, 0)).is_err());
+    }
+
+    #[test]
+    fn uid_packet_wire_format() {
+        let pkt = build_uid_packet("000100f2b20c0102", (2026, 12, 29, 8, 9, 10)).unwrap();
+        let h = Header::parse(&pkt).unwrap();
+        assert_eq!(h.reg_addr, reg::SEND_RCU_UID);
+        assert_eq!(h.reg_num, 40);
+        assert_eq!(h.func_code, FUNC_WRITE);
+        assert_eq!(pkt.len(), 12 + 40 + 2);
+        assert_eq!(pkt[HEADER_LEN], 0x00);
+        assert_eq!(pkt[HEADER_LEN + 1], 0x01);
     }
 }

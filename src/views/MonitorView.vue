@@ -8,6 +8,7 @@ import { useUiStore } from "@/stores/ui";
 import { useTaskStore } from "@/stores/task";
 import { useTelnetStore } from "@/stores/telnet";
 import { useHotelStore } from "@/stores/hotel";
+import { useAuthStore } from "@/stores/auth";
 import { useToast } from "@/components/ui/toast/use-toast";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +22,7 @@ import {
 import NetworkDialog from "@/components/NetworkDialog.vue";
 import BaseInfoDialog from "@/components/BaseInfoDialog.vue";
 import ServerBatchDialog from "@/components/ServerBatchDialog.vue";
+import RcuUidDialog from "@/components/RcuUidDialog.vue";
 import FilePickerDialog from "@/components/FilePickerDialog.vue";
 import {
   Radar,
@@ -32,6 +34,7 @@ import {
   Send,
   KeyRound,
   ServerCog,
+  Fingerprint,
   ChevronDown,
   X,
   CheckCheck,
@@ -67,6 +70,7 @@ const uiStore = useUiStore();
 const taskStore = useTaskStore();
 const telnetStore = useTelnetStore();
 const hotelStore = useHotelStore();
+const authStore = useAuthStore();
 const { toast } = useToast();
 
 const searchText = ref("");
@@ -78,6 +82,8 @@ const networkDialogOpen = ref(false);
 const networkDialogKind = ref<"ip" | "server">("ip");
 const serverBatchOpen = ref(false);
 const baseInfoDialogOpen = ref(false);
+const uidDialogOpen = ref(false);
+const uidDevice = ref<RcuDevice | null>(null);
 const filePickerOpen = ref(false);
 const filePickerKind = ref<FileKind>("firmware");
 const pendingKind = ref<FileKind>("firmware");
@@ -409,20 +415,44 @@ const selectedDevices = computed(() =>
   deviceStore.deviceList.filter((d) => selected.value.has(d.equipId))
 );
 
+/** 仅账号 id 为 82 时可修改设备 UID */
+const canEditUid = computed(
+  () => Number(authStore.user?.userInfo?.id) === 82
+);
+
+function openUidDialog() {
+  if (selectedDevices.value.length !== 1) {
+    toast({
+      title: "请只勾选一台设备",
+      description: "修改设备UID仅支持单台设备",
+      variant: "destructive",
+    });
+    return;
+  }
+  uidDevice.value = selectedDevices.value[0];
+  uidDialogOpen.value = true;
+}
+
 /** 批量操作按钮（窄屏按 primaryCount 折叠进「更多」） */
-const batchActions = [
-  { label: "批量升级", icon: Upload, run: () => batchUpgrade("firmware") },
-  { label: "批量配置", icon: FileCog, run: () => batchUpgrade("config") },
-  { label: "基础信息", icon: Send, run: batchBaseInfo },
-  { label: "批量授权", icon: KeyRound, run: batchAuth },
-  {
+const batchActions = computed(() => {
+  const actions = [
+    { label: "批量升级", icon: Upload, run: () => batchUpgrade("firmware") },
+    { label: "批量配置", icon: FileCog, run: () => batchUpgrade("config") },
+    { label: "基础信息", icon: Send, run: batchBaseInfo },
+    { label: "批量授权", icon: KeyRound, run: batchAuth },
+  ];
+  if (canEditUid.value) {
+    actions.push({ label: "修改设备UID", icon: Fingerprint, run: openUidDialog });
+  }
+  actions.push({
     label: "批量修改服务器",
     icon: ServerCog,
     run: () => {
       serverBatchOpen.value = true;
     },
-  },
-];
+  });
+  return actions;
+});
 
 function openTelnet(devices: RcuDevice[]) {
   for (const d of devices) {
@@ -855,6 +885,7 @@ const primaryCount = computed(() =>
 
     <NetworkDialog v-model:open="networkDialogOpen" :kind="networkDialogKind" :device="drawerDevice" />
     <ServerBatchDialog v-model:open="serverBatchOpen" :devices="selectedDevices" />
+    <RcuUidDialog v-model:open="uidDialogOpen" :device="uidDevice" />
     <BaseInfoDialog v-model:open="baseInfoDialogOpen" :device="drawerDevice" />
     <FilePickerDialog
       v-model:open="filePickerOpen"
